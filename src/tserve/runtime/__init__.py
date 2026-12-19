@@ -13,6 +13,9 @@ Executors only see ``CoercedPredictRequest`` /
   narwhals ↔ Arrow IPC ↔ TServe envelope.
 * sktime converters (``tserve.runtime.executors.sktime.converters``):
   coerced request ↔ ``(y, X, X_future, fh)`` and back.
+* pytorch-forecasting converters
+  (``tserve.runtime.executors.pytorch_forecasting.converters``):
+  coerced request ↔ the one-series prediction frame and back.
 
 ``GET /models`` lists **loaded** models only. Registry ids (``naive``,
 ``chronos_2``, …) are not executor names (``sktime``,

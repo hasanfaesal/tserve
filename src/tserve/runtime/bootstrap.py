@@ -124,8 +124,7 @@ def bootstrap(model: list[str | Path | tuple[str, Any]]) -> Runtime:
 
     Notes
     -----
-    Executor ``load`` / ``warmup`` errors propagate unchanged
-    (``NotImplementedError`` for ``pytorch-forecasting`` ``predict``).
+    Executor ``load`` / ``warmup`` errors propagate unchanged.
 
     See Also
     --------

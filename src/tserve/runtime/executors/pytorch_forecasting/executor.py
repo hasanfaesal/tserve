@@ -1,20 +1,86 @@
-"""pytorch-forecasting ``Executor``: keep a live v1 model, then warmup.
+"""pytorch-forecasting ``Executor``: keep a live v1 model, warmup, predict.
 
 Registered as executor name ``pytorch-forecasting``. ``load`` accepts
 only ``source="object"`` and a trained v1 ``BaseModel``. ``warmup``
-calls ``model.eval()``. ``predict`` still raises ``NotImplementedError``.
+calls ``model.eval()``. ``predict`` builds the prediction frame from the
+request, runs one forward pass, and slices the output to ``fh``.
 
 See Also
 --------
 tserve.runtime.executors.base.Executor
-    Contract this class implements for load and warmup.
+    Contract this class implements.
+tserve.runtime.executors.pytorch_forecasting.converters.from_request
+    Maps ``CoercedPredictRequest`` onto the prediction frame.
 """
 
+import math
 from typing import Any
 
 from tserve.runtime.executors.base import Executor
 from tserve.runtime.executors.plugins import register
+from tserve.runtime.executors.pytorch_forecasting.converters import (
+    from_request,
+    to_response,
+)
 from tserve.types import CoercedPredictRequest, CoercedPredictResponse, ModelInfo
+
+
+def _check_quantiles(
+    loss: Any, quantiles: list[float] | None, model_id: str
+) -> list[int] | None:
+    """Reject quantiles the model's loss cannot produce.
+
+    * ``QuantileLoss``: only the trained quantiles exist.
+    * ``DistributionLoss``: any quantile can be derived.
+    * Any other (point) loss: no quantiles.
+
+    Parameters
+    ----------
+    loss : any
+        ``model.loss``.
+    quantiles : list of float or None
+        ``request.quantiles``.
+    model_id : str
+        Loaded model id, for error messages.
+
+    Returns
+    -------
+    list of int or None
+        For ``QuantileLoss``, the index of each requested quantile in
+        the trained output. ``None`` otherwise.
+
+    Raises
+    ------
+    ValueError
+        If ``quantiles`` is set and the loss cannot produce them.
+    """
+    from pytorch_forecasting.metrics import DistributionLoss, QuantileLoss
+
+    if not quantiles or isinstance(loss, DistributionLoss):
+        return None
+
+    if not isinstance(loss, QuantileLoss):
+        raise ValueError(
+            f"Model {model_id!r} was trained with {type(loss).__name__}, which "
+            f"gives a point forecast only, so the requested quantiles "
+            f"{quantiles} are unavailable. Drop `quantiles` from the request."
+        )
+
+    trained = list(loss.quantiles)
+    indices = []
+    for alpha in quantiles:
+        matches = [
+            position
+            for position, value in enumerate(trained)
+            if math.isclose(alpha, value, abs_tol=1e-6)
+        ]
+        if not matches:
+            raise ValueError(
+                f"Model {model_id!r} was trained for quantiles {trained}, so "
+                f"{alpha} is unavailable. Request a subset of those."
+            )
+        indices.append(matches[0])
+    return indices
 
 
 @register("pytorch-forecasting")
@@ -39,9 +105,9 @@ class PytorchForecastingExecutor(Executor):
 
         Only ``source="object"`` is accepted. Checkpoint / directory
         loading is out of scope for this executor. The object must be
-        a v1 ``BaseModel`` with ``dataset_parameters`` (needed later to
+        a v1 ``BaseModel`` with ``dataset_parameters`` (needed to
         build prediction data) and a loss that is not ``MultiLoss``
-        (multi-target outputs are not served yet).
+        (multi-target outputs are not served).
 
         Parameters
         ----------
@@ -112,24 +178,78 @@ class PytorchForecastingExecutor(Executor):
         self._model.eval()
 
     def predict(self, request: CoercedPredictRequest) -> CoercedPredictResponse:
-        """Raise ``NotImplementedError`` (predict is not implemented).
+        """Forecast ``request.fh`` steps with one forward pass.
+
+        Builds the prediction frame with ``from_request``, runs the
+        model under ``torch.no_grad()``, and slices the ``H``-step output
+        to ``fh``. This is not ``model.predict``: that builds a Lightning
+        ``Trainer`` per call and, for DeepAR, samples. Point forecasts
+        are ``model.to_prediction``. Quantiles are read from the trained
+        output (``QuantileLoss``) or derived (``DistributionLoss``).
+
+        Quantiles the loss cannot produce are rejected before inference.
+        DeepAR decoder targets are teacher-forced with the ``0`` fill, so
+        its forecasts depend on that fill; TFT point forecasts do not.
 
         Parameters
         ----------
         request : CoercedPredictRequest
-            Unused except ``request.model`` in the error message.
+            Internal forecast input. See
+            ``tserve.types.models.CoercedPredictRequest``.
 
         Returns
         -------
         CoercedPredictResponse
-            Never returns; declared to match ``Executor.predict``.
+            Point predictions and optional quantile table.
 
         Raises
         ------
-        NotImplementedError
-            Always. Message includes ``request.model``.
+        ValueError
+            If the request does not fit the model (see ``from_request``)
+            or asks for quantiles the loss cannot produce.
+        RuntimeError
+            If building the dataset or running the model failed. The
+            message quotes the library's own error.
         """
-        raise NotImplementedError(
-            "pytorch-forecasting predict is not implemented yet "
-            f"(model {request.model!r})"
+        import torch
+        from pytorch_forecasting import TimeSeriesDataSet
+        from pytorch_forecasting.utils import move_to_device
+
+        model = self._model
+        indices = _check_quantiles(model.loss, request.quantiles, request.model)
+        frame, times = from_request(request, model.dataset_parameters)
+
+        try:
+            dataset = TimeSeriesDataSet.from_parameters(
+                model.dataset_parameters, frame, predict=True
+            )
+            x, _ = next(iter(dataset.to_dataloader(train=False, batch_size=1)))
+
+            with torch.no_grad():
+                out = model(move_to_device(x, model.device))
+                point = model.to_prediction(out)[0, : request.fh]
+                quantile_values = None
+                if request.quantiles:
+                    prediction = out["prediction"]
+                    quantile_values = (
+                        prediction[..., indices]
+                        if indices is not None
+                        else model.loss.to_quantiles(
+                            prediction, quantiles=request.quantiles
+                        )
+                    )[0, : request.fh]
+        except Exception as error:
+            raise RuntimeError(
+                f"Model {request.model!r} failed to forecast {request.fh} "
+                f"step(s) ahead from the {len(frame)} row(s) built from the "
+                f"request.\n\nOriginal error: {error}\n\nCheck that past and "
+                "future carry every column the model was trained with, with "
+                "the same dtypes and categories."
+            ) from error
+
+        return to_response(
+            point.float().cpu().numpy(),
+            None if quantile_values is None else quantile_values.float().cpu().numpy(),
+            request,
+            times,
         )
