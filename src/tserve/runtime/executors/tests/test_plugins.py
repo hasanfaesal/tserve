@@ -47,5 +47,5 @@ def test_pytorch_forecasting_executor():
     executor = create_executor("pytorch-forecasting")
     info = ModelInfo(id="pf", executor="pytorch-forecasting", source="registry")
 
-    with pytest.raises(NotImplementedError, match="pytorch-forecasting"):
+    with pytest.raises(ValueError, match="live object"):
         executor.load(info, None)
