@@ -25,6 +25,27 @@ def test_resolve_model_from_object():
     assert info == ModelInfo(id="mine", executor="sktime", source="object")
 
 
+def test_resolve_model_from_pytorch_forecasting_model():
+    pytorch_forecasting = pytest.importorskip("pytorch_forecasting")
+
+    # Uninitialized instance: only isinstance routing is under test, and
+    # building a real BaseModel needs a dataset and a training pass.
+    model = object.__new__(pytorch_forecasting.BaseModel)
+    info = resolve_model(("pf", model))
+
+    assert info == ModelInfo(id="pf", executor="pytorch-forecasting", source="object")
+
+
+def test_resolve_model_rejects_v2_pytorch_forecasting_model():
+    pytest.importorskip("pytorch_forecasting")
+    from pytorch_forecasting.models.base._base_model_v2 import BaseModel
+
+    model = object.__new__(BaseModel)
+
+    with pytest.raises(TypeError, match="pytorch-forecasting v1 BaseModel"):
+        resolve_model(("pf-v2", model))
+
+
 def test_resolve_model_from_craft():
     info = resolve_model(("mine", "NaiveForecaster()"))
 
@@ -55,7 +76,7 @@ def test_resolve_model_from_craft():
         pytest.param(
             ("mine", object()),
             TypeError,
-            "must be a sktime forecaster or a craft spec string, got object",
+            "must be a sktime forecaster, a pytorch-forecasting v1 BaseModel",
             id="non_sktime_object",
         ),
         pytest.param(

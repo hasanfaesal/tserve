@@ -99,7 +99,7 @@ def bootstrap(model: list[str | Path | tuple[str, Any]]) -> Runtime:
     model : list of str, Path, or (str, object)
         Items understood by ``resolve_model``: a registry id, a
         ``pathlib.Path`` to a ``.zip``, ``(id, craft spec)``, or
-        ``(id, sktime BaseForecaster)``.
+        ``(id, sktime BaseForecaster or pytorch-forecasting BaseModel)``.
 
     Returns
     -------
@@ -116,8 +116,9 @@ def bootstrap(model: list[str | Path | tuple[str, Any]]) -> Runtime:
         (unknown registry id, empty craft spec, non-zip path,
         unknown executor).
     TypeError
-        If a tuple item is neither a craft spec string nor a
-        sktime ``BaseForecaster`` (from ``resolve_model``).
+        If a tuple item is neither a craft spec string, an sktime
+        ``BaseForecaster``, nor a ``pytorch-forecasting`` v1
+        ``BaseModel`` (from ``resolve_model``).
     ImportError
         If ``create_executor`` cannot import the executor extra.
 

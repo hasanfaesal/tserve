@@ -127,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
         load spec (duplicate id, unknown registry id, non-zip path,
         unknown executor).
     TypeError
-        If a model object is not a sktime ``BaseForecaster``.
+        If a model object is not an sktime ``BaseForecaster`` or a
+        ``pytorch-forecasting`` v1 ``BaseModel``.
     ImportError
         If the executor extra is not installed.
 

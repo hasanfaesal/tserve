@@ -68,8 +68,9 @@ class Server:
         Unknown registry id, empty craft spec, non-zip path, or
         duplicate id.
     TypeError
-        ``(id, object)`` whose object is neither a craft spec string
-        nor a sktime ``BaseForecaster``.
+        ``(id, object)`` whose object is neither a craft spec string,
+        an sktime ``BaseForecaster``, nor a ``pytorch-forecasting`` v1
+        ``BaseModel``.
     ImportError
         Executor extra is not installed.
 
