@@ -166,7 +166,7 @@ Specify `target` explicitly when a table contains columns that should not be for
 
 `future` is values you already know for the steps being forecast, such as a planned promotion. A non-target column is passed through only when it is in **both** `past` and `future`. A `past`-only column has no future values; a `future`-only column has no history. Estimators tagged `capability:exogenous` use the column; others ignore it.
 
-`fh` stays relative: the forecast is the next `fh` steps after the last `past` row. `future` must hold a row for each of those steps. Extra rows are ignored. A `future` that skips the horizon is rejected. Omit `future` and the executor builds that index, so `static` alone needs no `future` table.
+`fh` stays relative: the forecast is the next `fh` steps after the last `past` row. `future` must hold a row for each of those steps. Extra rows are ignored. A `future` that skips the horizon is rejected. Omit `future` and the executor builds that index, so `static` alone needs no `future` table. A pytorch-forecasting model with known future covariates needs `max_prediction_length` future rows even when `fh` is smaller: [Live objects](../server/live-objects.md#pytorch-forecasting).
 
 ```json
 {

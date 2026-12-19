@@ -6,7 +6,7 @@ Working on TServe itself, from a clone of [sktime/tserve](https://github.com/skt
 git clone https://github.com/sktime/tserve.git && cd tserve
 ```
 
-`server` and `client` are enough for the test suite and the docs; add a [family extra](../models/index.md#dependencies) only to run real models locally.
+`server` and `client` are enough for the default test suite and the docs; add a [family extra](../models/index.md#dependencies) only to run real models locally. The pytorch-forecasting tests need `--extra pytorch-forecasting`; without it they skip.
 
 === "uv"
 
@@ -44,7 +44,7 @@ uv run --group dev pre-commit run --files docs/reference/errors.md
 uv run pytest
 ```
 
-Unit tests sit next to the code in `src/tserve/**/tests/`; `tests/` holds the end-to-end pass. Everything runs in-process through FastAPI's `TestClient` against `naive`, so no server, network, or GPU is needed.
+Unit tests sit next to the code in `src/tserve/**/tests/`; `tests/` holds the end-to-end pass. Everything runs in-process through FastAPI's `TestClient` against `naive`, so no server, network, or GPU is needed. pytorch-forecasting tests train a tiny Temporal Fusion Transformer on CPU when that extra is installed.
 
 ## Docs
 
@@ -80,6 +80,6 @@ Targets are `linux/amd64` plus `linux/arm64`, so a plain multi-platform bake nee
 
 ## Request path
 
-`POST /predict` is JSON, coerced on the server. [`Client`][tserve.client.client.Client] coerces locally and posts Arrow to `POST /predict/bytes`. Both become Narwhals frames. The sktime executor maps those onto `y`, `X`, and `fh`. Executors do not share converters. A `pytorch-forecasting` slot exists and is not implemented.
+`POST /predict` is JSON, coerced on the server. [`Client`][tserve.client.client.Client] coerces locally and posts Arrow to `POST /predict/bytes`. Both become Narwhals frames. The sktime executor maps those onto `y`, `X`, and `fh`. The pytorch-forecasting executor maps them onto one prediction frame and runs one forward pass. Executors do not share converters.
 
 The user-facing picture is [Overview](../overview.md).

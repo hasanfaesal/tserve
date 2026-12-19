@@ -62,7 +62,7 @@ TServe requires Python 3.12 or newer. Install the `server` extra and the extra f
     python -m pip install "tserve[server,hub]"
     ```
 
-The `server` extra alone supports the `naive` test baseline. Replace `hub` with another [family extra](models/index.md#dependencies), or use `full` for every family.
+The `server` extra alone supports the `naive` test baseline. Replace `hub` with another [family extra](models/index.md#dependencies), or use `full` for every family. A live pytorch-forecasting model needs `tserve[server,pytorch-forecasting]`; that extra has no Docker tag. See [Live objects](server/live-objects.md#pytorch-forecasting).
 
 ## From source
 

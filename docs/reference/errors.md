@@ -35,6 +35,8 @@ It does not try to diagnose the cause beyond that, so read the original error an
 
 Asking a model that cannot produce quantiles for them is the one case TServe does decide: it is rejected before the estimator runs, so it reads `Model 'chronos_bolt' cannot return quantile predictions, so the requested quantiles [0.1, 0.9] are unavailable.` with no `Original error:` at all.
 
+A pytorch-forecasting model is checked against its training recipe before the forward pass. Those failures are also 400, and the message says what to send: more than one `target`, `fh` past `max_prediction_length`, `past` shorter than the encoder (plus lags), `future` shorter than `H` when the model has known future covariates, a missing covariate, a model trained on more than one group, or quantiles the loss cannot produce. Request rules: [Live objects](../server/live-objects.md#pytorch-forecasting).
+
 `POST /predict/bytes` behaves the same way, with 422 reserved for a missing `metadata` field or `past` file.
 
 A **404** with `{"detail": "Not Found"}` is not a predict error: that path does not exist on this process. Check the URL, the port, and that you are posting to `/predict` — there is no version prefix.
@@ -58,10 +60,10 @@ These stop [`Server`][tserve.server.serve.Server] construction, which means the 
 
 | exception | when |
 | --- | --- |
-| `ValueError` | unknown model (the message lists the known models; a string that looks like a craft spec also hints to pass `(id, spec)` in Python or `id=spec` on the CLI), an empty craft spec or empty `id=` token, a duplicate model, or a path that is not a `.zip` |
-| `TypeError` | an `(id, object)` pair whose object is neither a craft spec string nor a sktime `BaseForecaster`; or a craft spec that does not produce a `BaseForecaster` instance (for example a class name without parentheses) |
+| `ValueError` | unknown model (the message lists the known models; a string that looks like a craft spec also hints to pass `(id, spec)` in Python or `id=spec` on the CLI), an empty craft spec or empty `id=` token, a duplicate model, a path that is not a `.zip`, or a pytorch-forecasting model that is not a live object, has no `dataset_parameters`, or uses `MultiLoss` |
+| `TypeError` | an `(id, object)` pair whose object is neither a craft spec string, a sktime `BaseForecaster`, nor a pytorch-forecasting v1 `BaseModel`; or a craft spec that does not produce a `BaseForecaster` instance (for example a class name without parentheses) |
 | `ImportError` | the executor's extra is not installed |
 | `OSError` | `models_dir` does not exist or cannot be listed |
-| `RuntimeError` | the model loaded but failed its warmup forecast, so it would fail on every request |
+| `RuntimeError` | the model loaded but failed its warmup forecast, so it would fail on every request. A pytorch-forecasting warmup only calls `eval()`, so this row is the sktime path |
 
 Whatever an estimator raises while loading propagates unchanged, so a failed Hugging Face download stops startup with that library's error. A [family extra](../models/index.md#dependencies) or image tag that matches the models you load is what avoids this. Loading a spec: [Craft specs](../server/craft-specs.md).

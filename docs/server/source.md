@@ -18,7 +18,7 @@ Python >= 3.12, and a clone over HTTPS. [uv](https://docs.astral.sh/uv/) is the 
     pip install -e ".[server,hub]"
     ```
 
-`server` is enough to serve `naive` (a test baseline). The `hub` extra above covers Chronos Bolt/T5, TTM, and TimesFM 2.x. Do not add `client` on a machine that only serves.
+`server` is enough to serve `naive` (a test baseline). The `hub` extra above covers Chronos Bolt/T5, TTM, and TimesFM 2.x. Do not add `client` on a machine that only serves. A live pytorch-forecasting model needs the `pytorch-forecasting` extra; that extra has no Docker tag.
 
 ## Dependencies
 

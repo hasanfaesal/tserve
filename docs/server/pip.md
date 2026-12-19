@@ -18,6 +18,8 @@ Python >= 3.12. Install TServe from PyPI with [uv](https://docs.astral.sh/uv/) o
 
 `server` is enough to serve `naive` (a test baseline). The `hub` extra above covers Chronos Bolt/T5, TTM, and TimesFM 2.x. Do not add `client` on a machine that only serves.
 
+A live pytorch-forecasting model needs `tserve[server,pytorch-forecasting]`. That extra has no Docker tag. How to pass the object: [Live objects](live-objects.md#pytorch-forecasting).
+
 ## Dependencies
 
 --8<-- "includes/model-dependencies.md"

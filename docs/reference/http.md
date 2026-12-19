@@ -70,7 +70,7 @@ The part named `response` is JSON metadata (`model`, `request_id`). The remainin
 }
 ```
 
-`source` is `registry`, `directory` (a saved `.zip`), `object` (a live estimator), or `craft` (a sktime craft spec). How to load a spec: [Craft specs](../server/craft-specs.md). `executor` is the plugin that loaded it, today always `sktime`.
+`source` is `registry`, `directory` (a saved `.zip`), `object` (a live estimator), or `craft` (a sktime craft spec). How to load a spec: [Craft specs](../server/craft-specs.md). `executor` is the plugin that loaded it: `sktime`, or `pytorch-forecasting` for a live v1 `BaseModel`.
 
 `GET /stats` is a snapshot of the process:
 

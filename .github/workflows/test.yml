@@ -42,3 +42,20 @@ jobs:
 
       - name: Run pytest
         run: uv run pytest
+
+  pytest-pytorch-forecasting:
+    needs: code-quality
+    name: pytest (pytorch-forecasting)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: uv sync --extra server --extra client --extra pytorch-forecasting
+
+      - name: Run pytest
+        run: uv run pytest src/tserve/runtime
