@@ -7,7 +7,11 @@ import narwhals as nw
 import pandas as pd
 
 from tserve.grpc import tserve_pb2, tserve_pb2_grpc
-from tserve.grpc.mapping import request_to_proto, response_from_proto
+from tserve.grpc.mapping import (
+    request_to_proto,
+    response_from_proto,
+    result_from_proto,
+)
 from tserve.runtime.bootstrap import bootstrap
 from tserve.server.grpc import build_grpc_server
 from tserve.types.converters import (
@@ -15,12 +19,23 @@ from tserve.types.converters import (
     decode_response,
     encode_request,
 )
-from tserve.types.models import CoercedPredictRequest, PredictRequest
+from tserve.types.models import (
+    CoercedPredictRequest,
+    HealthResult,
+    ModelsResult,
+    PredictRequest,
+    StatsResult,
+)
 
 
 @pytest.fixture(scope="module")
-def stub():
-    server, port = build_grpc_server(bootstrap(["naive"]), "127.0.0.1", 0)
+def runtime():
+    return bootstrap(["naive"])
+
+
+@pytest.fixture(scope="module")
+def stub(runtime):
+    server, port = build_grpc_server(runtime, "127.0.0.1", 0)
     server.start()
     with grpc.insecure_channel(f"127.0.0.1:{port}") as channel:
         yield tserve_pb2_grpc.TServeStub(channel)
@@ -86,3 +101,28 @@ def test_predict_accepts_message_over_grpc_default_limit(stub):
     assert msg.ByteSize() > 4 * 1024 * 1024
 
     stub.Predict(msg)
+
+
+def test_health(stub):
+    msg = stub.Health(tserve_pb2.HealthRequest())
+
+    assert not msg.HasField("error")
+    assert result_from_proto(msg, HealthResult) == HealthResult(status="ok")
+
+
+def test_models(stub, runtime):
+    result = result_from_proto(stub.Models(tserve_pb2.ModelsRequest()), ModelsResult)
+
+    assert result == runtime.loaded_models()
+    assert "naive" in [model.id for model in result.models]
+
+
+def test_stats_counts_grpc_predict(stub):
+    def naive_total():
+        msg = stub.Stats(tserve_pb2.StatsRequest())
+        return result_from_proto(msg, StatsResult).models["naive"].requests.total
+
+    before = naive_total()
+    stub.Predict(_proto(_small_request()))
+
+    assert naive_total() == before + 1
