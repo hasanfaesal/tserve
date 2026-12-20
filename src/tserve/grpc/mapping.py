@@ -4,7 +4,14 @@ The pairs are the ones produced and consumed by ``encode_request`` /
 ``decode_request`` / ``encode_response`` / ``decode_response`` in
 ``tserve.types.converters``. Proto3 cannot tell an unset field from its
 zero value, so ``request_from_proto`` restores the HTTP semantics.
+
+Status messages (Health / Models / Stats) map to the pydantic results in
+``tserve.types.models`` via ``result_to_proto`` / ``result_from_proto``.
 """
+
+from google.protobuf import json_format
+from google.protobuf.message import Message
+from pydantic import BaseModel
 
 from tserve.grpc import tserve_pb2
 
@@ -57,3 +64,27 @@ def response_from_proto(
     if msg.HasField("quantiles"):
         files["quantiles"] = msg.quantiles
     return metadata, files
+
+
+def result_to_proto[M: Message](result: BaseModel, message_cls: type[M]) -> M:
+    """Build a status message from a pydantic result.
+
+    ``None`` fields are left unset so ``optional`` presence carries them.
+    """
+    return json_format.ParseDict(result.model_dump(exclude_none=True), message_cls())
+
+
+def result_from_proto[R: BaseModel](msg: Message, model_cls: type[R]) -> R:
+    """Validate a status message as a pydantic result.
+
+    Zero values and empty lists are kept (they are required fields);
+    unset ``optional`` fields are omitted so pydantic restores ``None``.
+    ``int64`` arrives as a JSON string and is coerced by pydantic.
+    """
+    return model_cls.model_validate(
+        json_format.MessageToDict(
+            msg,
+            preserving_proto_field_name=True,
+            always_print_fields_with_no_presence=True,
+        )
+    )

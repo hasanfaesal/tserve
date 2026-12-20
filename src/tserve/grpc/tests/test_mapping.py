@@ -1,3 +1,5 @@
+import types
+
 import pytest
 
 pytest.importorskip("google.protobuf")
@@ -10,6 +12,15 @@ from tserve.grpc.mapping import (
     request_to_proto,
     response_from_proto,
     response_to_proto,
+    result_from_proto,
+    result_to_proto,
+)
+from tserve.types import models
+from tserve.types._examples import (
+    HEALTH_OK,
+    HEALTH_UNHEALTHY,
+    MODELS_RESULT,
+    STATS_RESULT,
 )
 from tserve.types.converters import (
     coerce_request,
@@ -132,3 +143,80 @@ def test_response_roundtrip(with_quantiles):
         assert decoded.quantiles["sales_0.5"].to_list() == [120.0]
     else:
         assert decoded.quantiles is None
+
+
+def _stats_idle():
+    stats = models.StatsResult.model_validate(STATS_RESULT)
+    stats.memory.gpu_mb = None
+    latency = stats.models["naive"].latency_s
+    latency.mean = latency.fastest = latency.slowest = None
+    stats.models["naive"].requests.failed = 0
+    return stats
+
+
+@pytest.mark.parametrize(
+    ("result", "message_cls"),
+    [
+        pytest.param(
+            models.HealthResult.model_validate(HEALTH_OK),
+            tserve_pb2.HealthResponse,
+            id="health_ok",
+        ),
+        pytest.param(
+            models.HealthResult.model_validate(HEALTH_UNHEALTHY),
+            tserve_pb2.HealthResponse,
+            id="health_error",
+        ),
+        pytest.param(
+            models.ModelsResult.model_validate(MODELS_RESULT),
+            tserve_pb2.ModelsResponse,
+            id="models",
+        ),
+        pytest.param(
+            models.ModelsResult(models=[]),
+            tserve_pb2.ModelsResponse,
+            id="models_empty",
+        ),
+        pytest.param(
+            models.StatsResult.model_validate(STATS_RESULT),
+            tserve_pb2.StatsResponse,
+            id="stats",
+        ),
+        pytest.param(_stats_idle(), tserve_pb2.StatsResponse, id="stats_none_zero"),
+    ],
+)
+def test_result_roundtrip(result, message_cls):
+    msg = _over_wire(result_to_proto(result, message_cls))
+
+    assert result_from_proto(msg, type(result)) == result
+
+
+def test_result_none_stays_unset():
+    msg = result_to_proto(_stats_idle(), tserve_pb2.StatsResponse)
+
+    assert not msg.memory.HasField("gpu_mb")
+    assert not msg.models["naive"].latency_s.HasField("mean")
+
+
+@pytest.mark.parametrize(
+    ("model_cls", "message_cls"),
+    [
+        (models.HealthError, tserve_pb2.HealthError),
+        (models.HealthResult, tserve_pb2.HealthResponse),
+        (models.ModelInfo, tserve_pb2.ModelInfo),
+        (models.ModelsResult, tserve_pb2.ModelsResponse),
+        (models.MemoryStats, tserve_pb2.MemoryStats),
+        (models.LatencySummary, tserve_pb2.LatencySummary),
+        (models.RequestCounts, tserve_pb2.RequestCounts),
+        (models.ModelStats, tserve_pb2.ModelStats),
+        (models.StatsResult, tserve_pb2.StatsResponse),
+    ],
+    ids=lambda cls: cls.__name__,
+)
+def test_status_proto_matches_pydantic(model_cls, message_cls):
+    proto_fields = message_cls.DESCRIPTOR.fields_by_name
+
+    assert set(proto_fields) == set(model_cls.model_fields)
+    for name, field in model_cls.model_fields.items():
+        if types.NoneType in getattr(field.annotation, "__args__", ()):
+            assert proto_fields[name].has_presence, f"{name} needs `optional`"
