@@ -37,7 +37,8 @@ client = ["tserve[http]"]
 server = ["fastapi", "python-multipart", "uvicorn", "tserve[sktime]"]
 # transports specific dependencies
 http = ["httpx2", "python-multipart"]
-grpc = ["grpcio", "protobuf"]
+# floors match the versions tserve_pb2*.py were generated with
+grpc = ["grpcio>=1.86.1", "protobuf>=7.35.1"]
 # executors specific dependencies
 sktime = [
   "sktime>=1.2.0",

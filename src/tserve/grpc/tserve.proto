@@ -1,0 +1,93 @@
+// TServe gRPC contract. Regenerate stubs with scripts/gen_grpc.sh.
+//
+// Predict mirrors POST /predict/bytes: frames are Arrow IPC streams,
+// time/target are already resolved by the client.
+syntax = "proto3";
+
+package tserve.v1;
+
+service TServe {
+  rpc Predict(PredictRequest) returns (PredictResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+  rpc Models(ModelsRequest) returns (ModelsResponse);
+  rpc Stats(StatsRequest) returns (StatsResponse);
+}
+
+message PredictRequest {
+  string time = 1;
+  repeated string target = 2;
+  int32 fh = 3;
+  // Empty means the server default ("naive").
+  string model = 4;
+  // Empty means no quantiles.
+  repeated double quantiles = 5;
+  bytes past = 6;
+  optional bytes future = 7;
+  optional bytes static = 8;
+}
+
+message PredictResponse {
+  string model = 1;
+  string request_id = 2;
+  bytes predictions = 3;
+  optional bytes quantiles = 4;
+}
+
+message HealthRequest {}
+
+message HealthError {
+  string code = 1;
+  string message = 2;
+}
+
+message HealthResponse {
+  string status = 1;
+  optional HealthError error = 2;
+}
+
+message ModelsRequest {}
+
+message ModelInfo {
+  string id = 1;
+  string executor = 2;
+  string source = 3;
+}
+
+message ModelsResponse {
+  repeated ModelInfo models = 1;
+}
+
+message StatsRequest {}
+
+message MemoryStats {
+  optional double cpu_rss_mb = 1;
+  optional double gpu_mb = 2;
+}
+
+message LatencySummary {
+  int64 count = 1;
+  double total = 2;
+  optional double mean = 3;
+  optional double fastest = 4;
+  optional double slowest = 5;
+}
+
+message RequestCounts {
+  int64 total = 1;
+  int64 ok = 2;
+  int64 failed = 3;
+}
+
+message ModelStats {
+  optional string executor = 1;
+  optional double load_s = 2;
+  optional double warmup_s = 3;
+  RequestCounts requests = 4;
+  LatencySummary latency_s = 5;
+}
+
+message StatsResponse {
+  double uptime_s = 1;
+  MemoryStats memory = 2;
+  map<string, ModelStats> models = 3;
+}
