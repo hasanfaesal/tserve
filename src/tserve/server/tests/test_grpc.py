@@ -4,7 +4,6 @@ pytest.importorskip("grpc")
 
 import grpc
 import narwhals as nw
-import numpy as np
 import pandas as pd
 
 from tserve.grpc import tserve_pb2, tserve_pb2_grpc
@@ -64,9 +63,11 @@ def test_predict_failure_is_invalid_argument_with_request_id(stub):
     with pytest.raises(grpc.RpcError) as info:
         stub.Predict(msg)
 
-    assert info.value.code() == grpc.StatusCode.INVALID_ARGUMENT
-    assert "fh" in info.value.details()
-    assert dict(info.value.trailing_metadata())["request-id"]
+    error = info.value
+    assert isinstance(error, grpc.Call)
+    assert error.code() == grpc.StatusCode.INVALID_ARGUMENT
+    assert "fh" in error.details()
+    assert dict(error.trailing_metadata())["request-id"]
 
 
 def test_predict_accepts_message_over_grpc_default_limit(stub):
@@ -74,7 +75,7 @@ def test_predict_accepts_message_over_grpc_default_limit(stub):
     past = pd.DataFrame(
         {
             "timestamp": pd.date_range("2000-01-01", periods=n, freq="h"),
-            "sales": np.arange(n, dtype=float),
+            "sales": [float(i) for i in range(n)],
         }
     )
     msg = _proto(
