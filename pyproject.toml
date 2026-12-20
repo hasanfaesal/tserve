@@ -37,6 +37,7 @@ client = ["tserve[http]"]
 server = ["fastapi", "python-multipart", "uvicorn", "tserve[sktime]"]
 # transports specific dependencies
 http = ["httpx2", "python-multipart"]
+grpc = ["grpcio", "protobuf"]
 # executors specific dependencies
 sktime = [
   "sktime>=1.2.0",
@@ -87,7 +88,7 @@ full = [
   "tserve[chronos,kronos,granite,moirai,tirex,tirex2,toto,mantis,timesfm3,t0,tafsut]",
 ]
 # for pip (alternate for `uv sync --all-extras`)
-all-extras = ["tserve[client,server,full]"]
+all-extras = ["tserve[client,server,full,grpc]"]
 # also extras so `pip install -e ".[dev]"` / `".[docs]"` work (no uv, no PEP 735)
 dev = [
   "pytest",
@@ -137,6 +138,8 @@ packages = ["src/tserve"]
 line-length = 88
 target-version = "py312"
 src = ["src"]
+# generated from tserve.proto by grpcio-tools
+extend-exclude = ["*_pb2.py", "*_pb2.pyi", "*_pb2_grpc.py"]
 
 [tool.ruff.lint]
 select = [
@@ -185,9 +188,11 @@ include = ["src"]
 
 [tool.ty.analysis]
 # Optional extras are not installed in the code-quality env (`uv sync --group dev`).
-# http → httpx2; server → fastapi, uvicorn; sktime → pandas, sktime.
+# http → httpx2; grpc → grpcio, protobuf; server → fastapi, uvicorn; sktime → pandas, sktime.
 allowed-unresolved-imports = [
   "httpx2.**",
+  "grpc.**",
+  "google.protobuf.**",
   "fastapi.**",
   "uvicorn.**",
   "pandas.**",
@@ -196,4 +201,4 @@ allowed-unresolved-imports = [
 
 [tool.codespell]
 # skip caches, venvs, lockfiles, and local untracked dirs
-skip = ".git,.venv,.ruff_cache,.ty_cache,.pytest_cache,.mypy_cache,uv.lock,__pycache__,*.pyc,my-models,notes,scripts"
+skip = ".git,.venv,.ruff_cache,.ty_cache,.pytest_cache,.mypy_cache,uv.lock,__pycache__,*.pyc,my-models,notes,scripts,*_pb2.py,*_pb2.pyi,*_pb2_grpc.py"
