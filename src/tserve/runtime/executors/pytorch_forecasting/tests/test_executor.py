@@ -52,6 +52,7 @@ def test_load():
     executor.load(_info(), model)
 
     assert executor._model is model
+    assert executor._info is not None
     assert executor._info.id == "pf"
 
 
@@ -235,6 +236,7 @@ def test_predict_quantiles(tft):
 
     response = executor.predict(_request(quantiles=[0.1, 0.9]))
 
+    assert response.quantiles is not None
     assert response.quantiles.columns == ["day", "y_0.1", "y_0.9"]
     assert response.quantiles.shape == (3, 3)
 

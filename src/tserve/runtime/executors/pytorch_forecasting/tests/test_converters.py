@@ -141,6 +141,7 @@ def test_from_request_rejects_time_index_feature_that_is_not_an_index():
             r"missing column\(s\) \['promo'\]",
             id="missing_covariate",
         ),
+        pytest.param({"future": None}, {}, "future is missing", id="missing_future"),
         pytest.param({"static": None}, {}, "static is missing", id="missing_static"),
         pytest.param(
             {},
@@ -181,6 +182,7 @@ def test_to_response():
     )
 
     assert response.predictions.columns == ["day", "y"]
+    assert response.quantiles is not None
     assert response.quantiles.columns == ["day", "y_0.1", "y_0.9"]
     assert response.model == "pf"
     assert response.predictions["y"].to_list() == [1.0, 2.0]

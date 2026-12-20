@@ -130,7 +130,7 @@ def from_request(
 
     _require("past", past, [request.time, *past_only, *covariates])
     if covariates:
-        _require("future", future, covariates)
+        future = _require("future", future, covariates)
         if len(future) < horizon:
             raise ValueError(
                 f"future has {len(future)} row(s) but the model has known "
@@ -144,7 +144,7 @@ def from_request(
             "least fh rows, or omit future."
         )
     if static_names:
-        _require("static", static, static_names)
+        static = _require("static", static, static_names)
 
     # 2. Time: sorted index in, positional or pass-through index for the model
 
@@ -181,10 +181,12 @@ def from_request(
     data[target] = _extend(past[request.target[0]].astype(float), [0.0] * horizon)
     for name in past_only:
         data[name] = _extend(past[name], [past[name].iloc[-1]] * horizon)
-    for name in covariates:
-        data[name] = _extend(past[name], future[name].iloc[:horizon])
-    for name in static_names:
-        data[name] = [static[name].iloc[0]] * count
+    if future is not None:
+        for name in covariates:
+            data[name] = _extend(past[name], future[name].iloc[:horizon])
+    if static is not None:
+        for name in static_names:
+            data[name] = [static[name].iloc[0]] * count
 
     return pd.DataFrame(data), _times(request, index, future)
 
@@ -221,12 +223,14 @@ def to_response(
     predictions = pd.DataFrame({request.time: times, target: point})
     quantiles = None
     if quantile_values is not None:
+        alphas = request.quantiles
+        assert alphas is not None
         quantiles = pd.DataFrame(
             {
                 request.time: times,
                 **{
                     f"{target}_{alpha}": quantile_values[:, position]
-                    for position, alpha in enumerate(request.quantiles)
+                    for position, alpha in enumerate(alphas)
                 },
             }
         )
@@ -246,15 +250,16 @@ def _names(parameters: dict[str, Any], key: str) -> list[str]:
     return list(parameters.get(key) or [])
 
 
-def _require(name: str, table: pd.DataFrame | None, columns: list[str]) -> None:
-    """Raise if ``table`` is absent or lacks any of ``columns``."""
+def _require(name: str, table: pd.DataFrame | None, columns: list[str]) -> pd.DataFrame:
+    """Return ``table`` if present with all required columns, or raise."""
     available = [] if table is None else list(table.columns)
     missing = [column for column in columns if column not in available]
-    if missing:
+    if table is None or missing:
         raise ValueError(
             f"{name} is missing column(s) {missing} that the model was trained "
             f"with. {name} has: {available}."
         )
+    return table
 
 
 def _index(table: pd.DataFrame, time: str, name: str) -> pd.Index:
@@ -312,7 +317,7 @@ def _times(
     if future is not None:
         return _index(future, request.time, "future")[: request.fh]
 
-    if pd.api.types.is_integer_dtype(index):
+    if not isinstance(index, pd.DatetimeIndex):
         last = int(index[-1])
         return pd.Index(range(last + 1, last + 1 + request.fh))
 

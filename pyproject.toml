@@ -189,12 +189,16 @@ include = ["src"]
 [tool.ty.analysis]
 # Optional extras are not installed in the code-quality env (`uv sync --group dev`).
 # http → httpx2; server → fastapi, uvicorn; sktime → pandas, sktime.
+# pytorch-forecasting → pandas, numpy, torch, lightning, pytorch_forecasting.
 allowed-unresolved-imports = [
   "httpx2.**",
   "fastapi.**",
   "uvicorn.**",
   "pandas.**",
   "sktime.**",
+  "numpy.**",
+  "torch.**",
+  "lightning.**",
   "pytorch_forecasting.**",
 ]
 
