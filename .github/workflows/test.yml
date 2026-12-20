@@ -38,7 +38,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install
-        run: uv sync --extra server --extra client
+        run: uv sync --extra server --extra client --extra grpc
 
       - name: Run pytest
         run: uv run pytest
