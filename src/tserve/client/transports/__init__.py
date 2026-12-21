@@ -1,7 +1,9 @@
 """Transports used by ``Client``.
 
-``BaseTransport`` is the ABC. ``HttpTransport`` is the implemented
-subclass and the default ``Client`` constructs.
+``BaseTransport`` is the ABC. ``HttpTransport`` is the default
+``Client`` constructs. ``GrpcTransport`` needs the ``grpc`` extra, so
+it is not re-exported here; import it from
+``tserve.client.transports.grpc``.
 
 See Also
 --------

@@ -1,8 +1,9 @@
 """Abstract transport used by the TServe client.
 
 A transport moves encoded predict payloads and status queries between
-``Client`` and a TServe runtime. ``HttpTransport`` is the implemented
-subclass. Transports do not coerce frames: ``Client`` runs the wire
+``Client`` and a TServe runtime. ``HttpTransport`` is the default;
+``GrpcTransport`` (``tserve.client.transports.grpc``, ``grpc`` extra)
+is opt-in. Transports do not coerce frames: ``Client`` runs the wire
 converters and passes metadata plus named frame blobs into
 ``predict``.
 
