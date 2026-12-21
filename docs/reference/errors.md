@@ -50,6 +50,8 @@ A **404** with `{"detail": "Not Found"}` is not a predict error: that path does 
 
 `RuntimeError` is deliberately flat: the server-side type is gone by then, so read the message. Local `ValidationError`s never reach the network, which is why a wrong table shape fails instantly while an unloaded model needs a round trip.
 
+With [`GrpcTransport`][tserve.client.transports.grpc.GrpcTransport], any `grpc.RpcError` becomes `RuntimeError` with the server's `details()` message and the original error kept on `__cause__`; see [gRPC](../client/grpc.md#errors-and-metadata).
+
 The one surprising local failure is a pandas frame whose time axis is only the index. `time` then resolves to the first real column, target inference finds nothing left, and `coerce_request` raises `ValueError` before the request is sent. Call `reset_index()` first — see [Use an indexed pandas frame](../client/python.md#use-an-indexed-pandas-frame).
 
 ## Startup
@@ -60,7 +62,7 @@ These stop [`Server`][tserve.server.serve.Server] construction, which means the 
 | --- | --- |
 | `ValueError` | unknown model (the message lists the known models; a string that looks like a craft spec also hints to pass `(id, spec)` in Python or `id=spec` on the CLI), an empty craft spec or empty `id=` token, a duplicate model, or a path that is not a `.zip` |
 | `TypeError` | an `(id, object)` pair whose object is neither a craft spec string nor a sktime `BaseForecaster`; or a craft spec that does not produce a `BaseForecaster` instance (for example a class name without parentheses) |
-| `ImportError` | the executor's extra is not installed |
+| `ImportError` | the executor's extra is not installed, or `grpc_port` / `--grpc-port` is set without `tserve[grpc]` |
 | `OSError` | `models_dir` does not exist or cannot be listed |
 | `RuntimeError` | the model loaded but failed its warmup forecast, so it would fail on every request |
 

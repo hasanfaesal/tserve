@@ -16,6 +16,20 @@ Import from `tserve.client`. Needs the `client` extra.
         - stats
         - close
 
+## GrpcTransport
+
+Import from `tserve.client.transports.grpc`. Needs the `grpc` extra. Usage: [gRPC](../client/grpc.md).
+
+::: tserve.client.transports.grpc.GrpcTransport
+    options:
+      heading_level: 3
+      members:
+        - predict
+        - health
+        - models
+        - stats
+        - close
+
 ## Server
 
 Import from `tserve.server`. Needs the `server` extra and a family extra for the models you load.

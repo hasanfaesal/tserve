@@ -190,6 +190,7 @@ nav:
   - Client:
       - client/index.md
       - HTTP: client/http.md
+      - gRPC: client/grpc.md
       - Python: client/python.md
       - Data specification: client/data.md
   - Reference:

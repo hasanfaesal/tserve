@@ -55,6 +55,14 @@ The response is `predictions`, `quantiles`, `model`, and `request_id`. Fields an
 
     [:octicons-arrow-right-24: HTTP](http.md)
 
+-   :material-swap-horizontal:{ .lg .middle } **gRPC**
+
+    ---
+
+    Opt-in unary `tserve.v1.TServe` RPCs with Arrow IPC frames.
+
+    [:octicons-arrow-right-24: gRPC](grpc.md)
+
 -   :material-language-python:{ .lg .middle } **Python**
 
     ---

@@ -18,6 +18,7 @@ Startup output: [Docker](../server/docker.md), [UV / Pip](../server/pip.md#serve
 | `--models-dir` | none | directory of saved sktime `.zip` files |
 | `--host` | `127.0.0.1` | bind address; `0.0.0.0` also accepts connections from the network |
 | `--port` | `8000` | bind port |
+| `--grpc-port` | none (off) | also serve gRPC on this port; needs `tserve[grpc]` |
 | `--log-level` | `info` | `debug`, `info`, `warning`, `error`, or `critical`, for TServe and uvicorn |
 
 A craft spec is `id=spec`, split on the first `=`, so constructor kwargs may contain `=` too. Quote the whole token:

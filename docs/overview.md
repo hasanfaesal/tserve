@@ -8,6 +8,7 @@ TServe is a process you run. It loads named models once, keeps them warm, and an
 | --- | --- |
 | Browser console | [Dashboard](server/dashboard.md) at `GET /` |
 | JSON predictions | `POST /predict` — [HTTP](client/http.md) |
+| gRPC predictions | `tserve.v1.TServe` — [gRPC](client/grpc.md) |
 | Python predictions | [`Client`][tserve.client.client.Client] — [Python](client/python.md) |
 | Live OpenAPI | `/docs`, `/redoc` |
 | Loaded models | `GET /models` |
