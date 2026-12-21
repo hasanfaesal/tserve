@@ -93,8 +93,11 @@ def build_grpc_server(
         options=[
             ("grpc.max_send_message_length", MAX_MESSAGE_BYTES),
             ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
+            # gRPC enables SO_REUSEPORT on Linux, so a busy port would bind silently.
+            ("grpc.so_reuseport", 0),
         ],
     )
     tserve_pb2_grpc.add_TServeServicer_to_server(_Servicer(runtime), server)
-    bound_port = server.add_insecure_port(f"{host}:{port}")
+    address = f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+    bound_port = server.add_insecure_port(address)
     return server, bound_port

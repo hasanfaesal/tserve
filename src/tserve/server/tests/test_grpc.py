@@ -126,3 +126,13 @@ def test_stats_counts_grpc_predict(stub):
     stub.Predict(_proto(_small_request()))
 
     assert naive_total() == before + 1
+
+
+def test_port_in_use_fails(runtime):
+    server, port = build_grpc_server(runtime, "127.0.0.1", 0)
+    server.start()
+    try:
+        with pytest.raises(RuntimeError, match="Failed to bind"):
+            build_grpc_server(runtime, "127.0.0.1", port)
+    finally:
+        server.stop(grace=None)
