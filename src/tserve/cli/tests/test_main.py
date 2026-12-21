@@ -22,6 +22,7 @@ def test_main():
         models_dir=None,
         host="127.0.0.1",
         port=8000,
+        grpc_port=None,
         log_level="info",
     )
     server.run.assert_called_once()
@@ -38,6 +39,8 @@ def test_main_forwards_flags():
             "0.0.0.0",
             "--port",
             "9000",
+            "--grpc-port",
+            "50051",
             "--log-level",
             "debug",
         ]
@@ -48,6 +51,7 @@ def test_main_forwards_flags():
         models_dir="/models",
         host="0.0.0.0",
         port=9000,
+        grpc_port=50051,
         log_level="debug",
     )
 
@@ -65,6 +69,7 @@ def test_main_parses_craft_token():
         models_dir=None,
         host="127.0.0.1",
         port=8000,
+        grpc_port=None,
         log_level="info",
     )
 
@@ -77,6 +82,7 @@ def test_main_positional_models():
         models_dir=None,
         host="127.0.0.1",
         port=8000,
+        grpc_port=None,
         log_level="info",
     )
 

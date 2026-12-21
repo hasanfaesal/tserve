@@ -1,8 +1,9 @@
-"""HTTP inference server.
+"""HTTP (and optional gRPC) inference server.
 
 ``Server`` always loads ``naive`` as a test baseline, plus extra models you
 name for real forecasts, then serves a dashboard at ``/`` and OpenAPI at
-``/docs``. CLI ``tserve`` constructs this class and calls ``run``.
+``/docs``. With ``grpc_port`` set, the same runtime is also served over
+gRPC. CLI ``tserve`` constructs this class and calls ``run``.
 """
 
 import logging
@@ -52,6 +53,9 @@ class Server:
         Bind address.
     port : int, default 8000
         Bind port.
+    grpc_port : int, optional
+        Also serve gRPC on ``host:grpc_port``, sharing the loaded
+        models. Default ``None`` (off). Needs the ``grpc`` extra.
     log_level : str, default ``"info"``
         Uvicorn log level.
 
@@ -71,7 +75,8 @@ class Server:
         ``(id, object)`` whose object is neither a craft spec string
         nor a sktime ``BaseForecaster``.
     ImportError
-        Executor extra is not installed.
+        Executor extra is not installed, or ``grpc_port`` is set
+        without the ``grpc`` extra.
 
     Examples
     --------
@@ -112,6 +117,7 @@ class Server:
         *,
         host: str = "127.0.0.1",
         port: int = 8000,
+        grpc_port: int | None = None,
         log_level: str = "info",
     ) -> None:
         """Construct a Server."""
@@ -119,7 +125,17 @@ class Server:
         self.models_dir = Path(models_dir) if models_dir is not None else None
         self.host = host
         self.port = port
+        self.grpc_port = grpc_port
         self.log_level = log_level
+
+        # before bootstrap, so a missing extra fails before models load.
+        if grpc_port is not None:
+            try:
+                import grpc  # noqa: F401
+            except ImportError as exc:
+                raise ImportError(
+                    "grpc_port needs the grpc extra: pip install 'tserve[grpc]'"
+                ) from exc
 
         # load model paths from `models_dir`
         # for only the selected ones in model
@@ -159,9 +175,10 @@ class Server:
         return f"http://{self.host}:{self.port}"
 
     def run(self) -> None:
-        """Serve ``self.app`` with uvicorn.
+        """Serve ``self.app`` with uvicorn, plus gRPC when ``grpc_port`` is set.
 
-        Blocks until the process exits.
+        Blocks until the process exits. gRPC starts before uvicorn and
+        stops (5 s grace) when uvicorn returns or raises.
 
         See Also
         --------
@@ -172,20 +189,38 @@ class Server:
         [Dashboard](../server/dashboard.md)
             Browser interface at ``GET /``.
         """
+        grpc_server = None
+        lines = [
+            (label, f"{self.url}{path}")
+            for label, path in (
+                ("Dashboard", "/"),
+                ("Swagger UI", "/docs"),
+                ("ReDoc", "/redoc"),
+            )
+        ]
+        if self.grpc_port is not None:
+            from tserve.server.grpc import build_grpc_server
+
+            grpc_server, grpc_port = build_grpc_server(
+                self.runtime, self.host, self.grpc_port
+            )
+            grpc_server.start()
+            lines.append(("gRPC", f"{self.host}:{grpc_port}"))
+
         logger.info(paint("Starting TServe", "1"))
-        for label, path in (
-            ("Dashboard", "/"),
-            ("Swagger UI", "/docs"),
-            ("ReDoc", "/redoc"),
-        ):
+        for i, (label, address) in enumerate(lines):
             logger.info(
-                f"  {paint(f'{label:<11}', '2')} {paint(f'{self.url}{path}', '1;36')}"
-                + ("\n" if path == "/redoc" else "")
+                f"  {paint(f'{label:<11}', '2')} {paint(address, '1;36')}"
+                + ("\n" if i == len(lines) - 1 else "")
             )
 
-        uvicorn.run(
-            self.app,
-            host=self.host,
-            port=self.port,
-            log_level=self.log_level,
-        )
+        try:
+            uvicorn.run(
+                self.app,
+                host=self.host,
+                port=self.port,
+                log_level=self.log_level,
+            )
+        finally:
+            if grpc_server is not None:
+                grpc_server.stop(grace=5).wait()

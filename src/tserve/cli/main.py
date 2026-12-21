@@ -63,7 +63,8 @@ def _build_parser() -> argparse.ArgumentParser:
     craft tokens; ``naive`` is always loaded as a test baseline),
     ``--models-dir`` (rewrites matching stems to paths; does not
     auto-load the directory), ``--host`` (default ``127.0.0.1``),
-    ``--port`` (default 8000), ``--log-level`` (default ``info``;
+    ``--port`` (default 8000), ``--grpc-port`` (default off; needs
+    the ``grpc`` extra), ``--log-level`` (default ``info``;
     ``debug``, ``info``, ``warning``, ``error``, or ``critical``).
 
     Returns
@@ -85,6 +86,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument(
+        "--grpc-port",
+        dest="grpc_port",
+        type=int,
+        default=None,
+        help="also serve gRPC on this port (needs tserve[grpc]; default: off)",
+    )
     parser.add_argument(
         "--log-level",
         default="info",
@@ -129,13 +137,14 @@ def main(argv: list[str] | None = None) -> int:
     TypeError
         If a model object is not a sktime ``BaseForecaster``.
     ImportError
-        If the executor extra is not installed.
+        If the executor extra is not installed, or ``--grpc-port``
+        is set without the ``grpc`` extra.
 
     See Also
     --------
     tserve.server.serve.Server
         Constructed from leftover positionals, ``--models-dir``,
-        ``--host``, ``--port``, and ``--log-level``.
+        ``--host``, ``--port``, ``--grpc-port``, and ``--log-level``.
     [Install and serve](../server/index.md)
         Install server and model-family dependencies.
     [Models catalog](../models/index.md)
@@ -155,6 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         models_dir=args.models_dir,
         host=args.host,
         port=args.port,
+        grpc_port=args.grpc_port,
         log_level=args.log_level,
     )
     try:
